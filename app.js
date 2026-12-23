@@ -293,7 +293,7 @@ function addProfessionXp(profession,tier,amount){
   profession.masteryXp=row.masteryXp;
  }
 }
-function calculateProcessingCycle(engine,a,b,startingQty){const ai=a?.requiredIngredients?.[0],aItem=ai?.choices?.[0],ao=engine?.outputs(a)?.[0],bi=b?.requiredIngredients?.find(g=>g.choices.some(x=>x.itemId&&x.itemId===ao?.itemId)),bo=engine?.outputs(b)?.[0];if(!(aItem?.itemId&&ao?.itemId&&bi&&bo?.itemId===aItem.itemId))return {valid:false};const craftsA=Math.floor(Math.max(0,Number(startingQty)||0)/Math.max(1,ai.quantity)),middle=craftsA*(ao.quantity||1),craftsB=Math.floor(middle/Math.max(1,bi.quantity));return {valid:true,craftsA,craftsB,middle,returned:craftsB*(bo.quantity||1),xp:craftsA*a.xp+craftsB*b.xp,startItem:aItem.name,middleItem:ao.name,returnItem:bo.name};}
+function calculateProcessingCycle(engine,a,b,startingQty){if(!a||!b)return {valid:false};const ai=a?.requiredIngredients?.[0],aItem=ai?.choices?.[0],ao=engine?.outputs(a)?.[0],bi=b?.requiredIngredients?.find(g=>g.choices.some(x=>x.itemId&&x.itemId===ao?.itemId)),bo=engine?.outputs(b)?.[0];if(!(aItem?.itemId&&ao?.itemId&&bi&&bo?.itemId===aItem.itemId))return {valid:false};const craftsA=Math.floor(Math.max(0,Number(startingQty)||0)/Math.max(1,ai.quantity)),middle=craftsA*(ao.quantity||1),craftsB=Math.floor(middle/Math.max(1,bi.quantity));return {valid:true,craftsA,craftsB,middle,returned:craftsB*(bo.quantity||1),xp:craftsA*a.xp+craftsB*b.xp,startItem:aItem.name,middleItem:ao.name,returnItem:bo.name};}
 function calculatorView(){
  const f=state.farming,c=state.characters.find(x=>x.id===f.characterId)||state.characters[0],ps=c?.professions||[];
  const p=ps.find(x=>x.id===f.professionId)||ps.find(x=>x.name==="Farmer")||ps[0];if(p)f.professionId=p.id;
