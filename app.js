@@ -284,6 +284,7 @@ function calculatorView(){
  const character=state.characters.find(c=>c.id===f.characterId)||state.characters[0];
  const professions=character?.professions||[];
  const profession=professions.find(p=>p.id===f.professionId)||professions.find(p=>p.name?.toLowerCase()==="farmer")||professions[0];
+ if(profession) f.professionId=profession.id;
  const tier=Number(f.tierNumber)||Number(String(f.tier||"").match(/(\\d+)/)?.[1])||Number(profession?.currentTier)||1;
  const progress=profession?.tierProgress?.[String(tier)]||{proficiencyXp:0,masteryXp:0};
  const targets=TIER_DATA[tier]||TIER_DATA[1];
