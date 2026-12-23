@@ -304,7 +304,7 @@ function calculatorView(){
  const tiers=Object.entries(TIER_DATA).map(([n,x])=>'<option value="'+n+'" '+(Number(n)===tier?'selected':'')+'>Tier '+n+' · '+x.name+'</option>').join("");
  const name=p?.name||"",mode=name==="Farmer"?"farmer":name==="Cook"?"cook":name==="Prospector"?"prospector":name==="Forester"?"forester":name==="Jeweller"?"jeweller":["Woodworker","Tailor","Weaponsmith","Metalsmith"].includes(name)?"processing":"generic";
  const eng=window.LotroRecipeEngine,all=eng?.all()||[],rx={prospector:/(?:ingot|shavings?)/i,woodworker:/(?:board|wood shavings?|shaft|plank)/i,tailor:/(?:brushed .* leather|leather shavings?|bolt of .* cloth|spool of .* thread)/i,forester:/(?:brushed .* leather|board|wood shavings?|shaft|plank)/i,weaponsmith:/(?:ingot|shavings?)/i,metalsmith:/(?:ingot|shavings?)/i,jeweller:/(?:polished |ingot|shavings?)/i};
- const candidates=all.filter(r=>r.profession===name.toUpperCase()&&r.tier===tier&&(mode==="cook"||mode==="generic"||rx[mode]?.test(r.name+" "+eng.outputs(r).map(x=>x.name).join(" ")))).sort((a,b)=>a.name.localeCompare(b.name));
+ const candidates=all.filter(r=>r.profession===name.toUpperCase()&&r.tier===tier&&(mode==="cook"||mode==="generic"||rx[name.toLowerCase()]?.test(r.name+" "+eng.outputs(r).map(x=>x.name).join(" ")))).sort((a,b)=>a.name.localeCompare(b.name));
  const calc=state.calculator||(state.calculator={recipeA:"",recipeB:"",craftsA:1,craftsB:1}),a=candidates.find(x=>x.id===calc.recipeA)||candidates[0],b=candidates.find(x=>x.id===calc.recipeB);
  if(a&&!calc.recipeA)calc.recipeA=a.id;
  const opts=candidates.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===a?.id?'selected':'')+'>'+esc(x.name)+' · '+x.xp+' XP</option>').join("");
