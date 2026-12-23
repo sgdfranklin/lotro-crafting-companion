@@ -111,6 +111,20 @@ const progressBars = p => {
   const prof = progressPct(p, "proficiency"), mast = progressPct(p, "mastery");
   return `<div class="overview-anvils" title="Proficiency ${Math.round(prof)}%; Mastery ${Math.round(mast)}%"><div class="mini-track"><span class="mini-proficiency" style="width:${prof}%"></span></div><div class="mini-track"><span class="mini-mastery" style="width:${mast}%"></span></div></div>`;
 };
+const tierProgressDetails = p => {
+  const current=Number(p.currentTier)||1;
+  return Object.entries(TIER_DATA).filter(([key,t])=>{
+    const n=Number(key); if(n>current) return false;
+    const row=p.tierProgress?.[key]||{};
+    return (Number(row.proficiencyXp)||0)<t.proficiency || (Number(row.masteryXp)||0)<t.mastery;
+  }).map(([key,t])=>{
+    const row=p.tierProgress?.[key]||{};
+    const prof=Math.min(100,Math.max(0,(Number(row.proficiencyXp)||0)/t.proficiency*100));
+    const mast=Math.min(100,Math.max(0,(Number(row.masteryXp)||0)/t.mastery*100));
+    const profDone=prof>=100, mastDone=mast>=100;
+    return `<div class="tier-progress-detail"><div class="tier-progress-heading"><strong>${t.name} · Tier ${key}</strong><span>${profDone&&mastDone?"Complete":""}</span></div>${!profDone?`<div class="tier-progress-line"><span>🟤 Proficiency · ${Math.round(prof)}%</span><div class="progress"><span style="width:${prof}%;background:#9a7449"></span></div></div>`:""}${!mastDone?`<div class="tier-progress-line"><span>🟡 Mastery · ${Math.round(mast)}%</span><div class="progress"><span style="width:${mast}%;background:#c59a32"></span></div></div>`:""}</div>`;
+  }).join("")||'<div class="subtle">All unlocked tiers fully mastered.</div>';
+};
 function pageHead(kicker,title,desc,action=""){return `<div class="page-head"><div><div class="kicker">${kicker}</div><h1>${title}</h1><p>${desc}</p></div>${action}</div>`}
 function render(){
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===currentView));
@@ -131,7 +145,7 @@ function overviewView(){
  </div>
  <div class="grid two-col">
   <div><div class="section-title"><div><h2>Character roster</h2><p>Profession roles distinguish levelling from supplying.</p></div><button class="button button-small" data-action="go-characters">Manage</button></div>
-  <div class="grid character-grid">${state.characters.map(c=>`<article class="card character-card"><div class="character-top"><div><div class="character-name">${esc(c.name).toUpperCase()}</div><div class="subtle">${c.level?`Level ${Number(c.level)} `:""}${esc(c.className||"Class not set")}</div></div><span class="tag">${c.professions.length} professions</span></div><div class="overview-professions">${c.professions.map(p=>`<div class="overview-profession"><div class="overview-profession-head"><span><strong>${esc(p.name)}</strong> <span class="subtle">${esc(p.tier||"Tier not set")}</span></span>${roleTag(p.role)}</div>${progressBars(p)}<div class="overview-progress-labels"><span>🟤 ${Math.round(progressPct(p,"proficiency"))}%</span><span>🟡 ${Math.round(progressPct(p,"mastery"))}%</span></div></div>`).join("")||'<span class="subtle">No professions added yet</span>'}</div></article>`).join("")}</div></div>
+  <div class="grid character-grid">${state.characters.map(c=>`<article class="card character-card"><div class="character-top"><div><div class="character-name">${esc(c.name).toUpperCase()}</div><div class="subtle">${c.level?`Level ${Number(c.level)} `:""}${esc(c.className||"Class not set")}</div></div><span class="tag">${c.professions.length} professions</span></div><div class="overview-professions">${c.professions.map(p=>`<div class="overview-profession"><div class="overview-profession-head"><span><strong>${esc(p.name)}</strong> <span class="subtle">${esc(p.tier||"Tier not set")}</span></span>${roleTag(p.role)}</div>${tierProgressDetails(p)}</div>`).join("")||'<span class="subtle">No professions added yet</span>'}</div></article>`).join("")}</div></div>
   <div><div class="section-title"><div><h2>Workflow reminders</h2><p>Keep your next in-game session efficient.</p></div></div>
    <div class="card"><strong>1. Check roster inventory first</strong><p class="subtle">Materials held by Gliclo or Thul can save Skar a trip to an old zone.</p><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><strong>2. Plan transfers before travelling</strong><p class="subtle">Create a transfer list, then confirm it after you move the items in game.</p><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><strong>3. Keep projects separate</strong><p class="subtle">Allocate materials to a goal so the same stack isn't counted twice.</p></div>
    <div class="notice">This first release tracks your own inventory entries and project requirements. It does not connect to LOTRO or read character inventories automatically.</div>
@@ -141,7 +155,7 @@ function overviewView(){
 function charactersView(){
  return `${pageHead("ROSTER","Characters & professions","Add characters whenever you need them. Each character can have multiple professions, each with its own role.",'<button class="button button-primary" data-action="add-character">+ Add character</button>')}
  <div class="grid character-grid">${state.characters.map(c=>`<article class="card character-card"><div class="character-top"><div><div class="character-name">${esc(c.name).toUpperCase()}</div><div class="subtle">${c.level?`Level ${Number(c.level)} `:""}${esc(c.className||"Class not set")}</div></div><button class="button button-small" data-action="edit-character" data-id="${c.id}">Edit</button></div><p class="subtle">${esc(c.notes||"No notes.")}</p><div class="section-title"><h2 style="font-size:15px">Professions</h2><button class="button button-small" data-action="add-profession" data-id="${c.id}">+ Add</button></div>
- ${c.professions.map(p=>`<div class="profession-row" style="padding:11px 0;border-top:1px solid var(--line)"><div class="split"><div><strong>${esc(p.name)}</strong><div class="subtle">${esc(p.tier||"Current tier not set")}</div></div><div style="display:flex;align-items:center;gap:7px">${roleTag(p.role)}<button class="button button-small" data-action="edit-profession" data-char="${c.id}" data-id="${p.id}">Edit</button></div></div><div class="anvil-progress"><div class="anvil-line"><span>🟤 Proficiency</span><strong>${Math.round(progressPct(p,"proficiency"))}%</strong></div><div class="progress"><span style="width:${progressPct(p,"proficiency") }%;background:#9a7449"></span></div><div class="anvil-line"><span>🟡 Mastery</span><strong>${Math.round(progressPct(p,"mastery"))}%</strong></div><div class="progress"><span style="width:${progressPct(p,"mastery") }%;background:#c59a32"></span></div></div></div>`).join("")||'<div class="empty">No professions added.</div>'}
+ ${c.professions.map(p=>`<div class="profession-row" style="padding:11px 0;border-top:1px solid var(--line)"><div class="split"><div><strong>${esc(p.name)}</strong><div class="subtle">${esc(p.tier||"Current tier not set")}</div></div><div style="display:flex;align-items:center;gap:7px">${roleTag(p.role)}<button class="button button-small" data-action="edit-profession" data-char="${c.id}" data-id="${p.id}">Edit</button></div></div><div class="anvil-progress tier-progress-all">${tierProgressDetails(p)}</div></div>`).join("")||'<div class="empty">No professions added.</div>'}
  </article>`).join("")}</div>`;
 }
 function inventoryView(){
