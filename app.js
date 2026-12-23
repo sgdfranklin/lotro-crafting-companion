@@ -131,7 +131,7 @@ function render(){
   const root=$("#viewRoot");
   root.innerHTML=({overview:overviewView,characters:charactersView,inventory:inventoryView,recipes:recipesView,projects:projectsView,calculator:calculatorView}[currentView])();
   bindView();
-  if(currentView==="recipes" || (currentView==="projects" && state.projects.some(p=>p.recipeId||p.recipeSet))) ensureRecipeData();
+  if(currentView==="recipes" || currentView==="calculator" || (currentView==="projects" && state.projects.some(p=>p.recipeId||p.recipeSet))) ensureRecipeData();
 }
 function overviewView(){
  const profs=allProfessions(), progression=profs.filter(p=>p.role==="progression").length;
