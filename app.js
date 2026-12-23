@@ -1,6 +1,17 @@
 (() => {
 const KEY = "lotro-crafting-companion-v1";
 const uid = () => Math.random().toString(36).slice(2,10);
+const TIER_DATA = {
+  1:{name:"Apprentice",proficiency:200,mastery:400},
+  2:{name:"Journeyman",proficiency:280,mastery:560},
+  3:{name:"Expert",proficiency:360,mastery:720},
+  4:{name:"Artisan",proficiency:440,mastery:880},
+  5:{name:"Master",proficiency:520,mastery:1040},
+  6:{name:"Supreme",proficiency:600,mastery:1200},
+  7:{name:"Westfold",proficiency:680,mastery:1360}
+};
+const tierLabel = tier => `${TIER_DATA[tier]?.name || "Unknown"} - Tier ${tier}`;
+
 const defaultState = () => ({
   version:1,
   characters:[
@@ -46,7 +57,7 @@ state.characters?.forEach(c => c.professions?.forEach(p => {
     p.tierProgress = {};
     if (c.id === "skar") {
       for (let t=1;t<=5;t++) p.tierProgress[String(t)] = {proficiencyXp:TIER_DATA[t].proficiency,masteryXp:TIER_DATA[t].mastery};
-      p.tierProgress["6"] = {proficiencyXp:0,masteryXp:0};
+      p.tierProgress["6"] = {proficiencyXp:Number(p.proficiencyXp)||0,masteryXp:Number(p.masteryXp)||0};
     } else {
       const legacyProf = Number(p.proficiencyXp) || 0;
       const legacyMast = Number(p.masteryXp) || 0;
@@ -77,16 +88,6 @@ const matName = id => state.materials.find(m=>m.id===id)?.name || "Unknown mater
 const allProfessions = () => state.characters.flatMap(c=>c.professions.map(p=>({...p,charId:c.id,charName:c.name})));
 const roleLabel = r => ({progression:"Progression",support:"Support",utility:"Utility"}[r]||"Support");
 const roleTag = r => `<span class="tag ${esc(r)}">${roleLabel(r)}</span>`;
-const TIER_DATA = {
-  1:{name:"Apprentice",proficiency:200,mastery:400},
-  2:{name:"Journeyman",proficiency:280,mastery:560},
-  3:{name:"Expert",proficiency:360,mastery:720},
-  4:{name:"Artisan",proficiency:440,mastery:880},
-  5:{name:"Master",proficiency:520,mastery:1040},
-  6:{name:"Supreme",proficiency:600,mastery:1200},
-  7:{name:"Westfold",proficiency:680,mastery:1360}
-};
-const tierLabel = tier => `${TIER_DATA[tier]?.name || "Unknown"} - Tier ${tier}`;
 const progressPct = (p, kind) => {
   const tier = Number(p.currentTier) || 1;
   const data = p.tierProgress?.[String(tier)];
