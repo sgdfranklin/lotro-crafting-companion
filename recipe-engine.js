@@ -1,10 +1,10 @@
 /* LOTRO recipe data adapter.
  * Source: LotroCompanion/lotro-data lore/recipes.xml (public game-data export).
- * The app filters the source to crafting tiers 1-6 (Supreme) in the browser.
+ * The app filters the source to crafting tiers 1-7 (Westfold) in the browser.
  */
 (() => {
   const SOURCE_URL = "https://raw.githubusercontent.com/LotroCompanion/lotro-data/master/lore/recipes.xml";
-  const TIER_NAMES = {1:"Apprentice",2:"Journeyman",3:"Expert",4:"Artisan",5:"Master",6:"Supreme"};
+  const TIER_NAMES = {1:"Apprentice",2:"Journeyman",3:"Expert",4:"Artisan",5:"Master",6:"Supreme",7:"Westfold"};
   let recipes = null;
   let loading = null;
   let sourceInfo = null;
@@ -22,7 +22,7 @@
     if (doc.querySelector("parsererror")) throw new Error("The recipe source returned invalid XML.");
     const out = [...doc.querySelectorAll("recipe")].map(el => {
       const tier = Number(attr(el,"tier",0));
-      if (tier < 1 || tier > 6) return null;
+      if (tier < 1 || tier > 7) return null;
       const rr = el.querySelector("recipeResult");
       const ingredients = [...(rr?.querySelectorAll(":scope > ingredient") || [])].map(group => ({
         quantity:num(attr(group,"quantity"),1), optional:attr(group,"optional")==="true",
