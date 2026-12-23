@@ -189,10 +189,10 @@ function ensureRecipeData(force=false){
  const root=$("#viewRoot"); if(currentView==="recipes"&&root)root.innerHTML=recipesView();
  window.LotroRecipeEngine.load(force).then(data=>{
   recipeLoadState={status:"ready",error:"",count:data.recipes.length};
-  if(currentView==="recipes"||currentView==="projects")render();
+  if(currentView==="recipes"||currentView==="projects"||currentView==="calculator")render();
  }).catch(err=>{
   recipeLoadState={status:"error",error:err.message||String(err),count:0};
-  if(currentView==="recipes"||currentView==="projects")render();
+  if(currentView==="recipes"||currentView==="projects"||currentView==="calculator")render();
  });
 }
 function materialForItem(item,tier=""){
