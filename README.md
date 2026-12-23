@@ -24,10 +24,12 @@ No build command, framework, server, or database is required.
 - Starter roster: Thul, Skar, Gliclo, Cathiath.
 - Add as many future characters as you need.
 - Multiple professions per character, each marked Progression, Support, or Utility.
+- Profession progression tracks Proficiency (bronze anvil) and Mastery (gold anvil) independently for Tiers 1–7, with automatic XP targets and a current-unlocked-tier selector.
+- Skar's Tiers 1–5 are pre-recorded as complete for Metalsmith, Weaponsmith, and Jeweller; Tier 6 starts at zero until his current XP is entered.
 - Material ledger with per-character stock.
 - Manual transfer planning and confirmation; confirming a transfer updates both characters' inventory quantities.
 - Crafting projects with manual material requirements, roster-wide stock allocation, and automatic reservations so active projects do not double-count the same recorded inventory.
-- Recipe library covering all ten LOTRO crafting professions and Tiers 1–6 (Apprentice through Supreme).
+- Recipe library covering all ten LOTRO crafting professions and Tiers 1–7 (Apprentice through Westfold).
 - Recipe search by name/output, profession, and tier; recipe detail view includes mandatory and optional ingredients, normal/critical outputs, XP, single-use/cooldown indicators, and recipe-scroll name when present in source.
 - Create a project from a recipe and recursively expand craftable ingredients into a suggested crafting chain and raw-material list. Recorded inventory is used first, after accounting for existing project reservations.
 - Compare alternative recipes that make the same output using current stock coverage, remaining raw-material units, craft actions, and XP. This is a practical comparison, not a universal gold-cost optimizer.
@@ -36,7 +38,7 @@ No build command, framework, server, or database is required.
 
 ## Recipe data source
 
-The recipe library fetches the current `lore/recipes.xml` file from the public [LotroCompanion/lotro-data repository](https://github.com/LotroCompanion/lotro-data) when the Recipe Library is first opened. The app filters the source to Tiers 1–6. The source currently contains 7,930 recipe records overall; 3,600 are in Tiers 1–6 across all ten professions. Use **Refresh data** in the Recipe Library to fetch the upstream file again. An internet connection is required to load or refresh recipes. The app does not bundle or redistribute the upstream XML file.
+The recipe library fetches the current `lore/recipes.xml` file from the public [LotroCompanion/lotro-data repository](https://github.com/LotroCompanion/lotro-data) when the Recipe Library is first opened. The app filters the source to Tiers 1–7. The source contains 7,930 recipe records overall; the exact tier-filtered count is displayed after loading. Use **Refresh data** in the Recipe Library to fetch the upstream file again. An internet connection is required to load or refresh recipes. The app does not bundle or redistribute the upstream XML file.
 
 ## Current limitations / next development layer
 
