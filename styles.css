@@ -70,3 +70,6 @@ button,input,select,textarea{font-family:"EB Garamond",Georgia,serif;font-size:1
 .mini-mastery{background:#b18a45}
 @media(max-width:900px){.sidebar{background:#e4d8bd}}
 @media(max-width:600px){.brand strong{font-size:12px}.brand small{font-size:8px}}
+
+/* Tier-by-tier profession XP editor */
+.tier-xp-table{display:grid;gap:7px;margin-top:10px}.tier-xp-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(130px,1fr) minmax(130px,1fr);gap:8px;align-items:center;padding:8px 10px;background:#eee4ce;border:1px solid #d5c5a7;border-radius:4px;font-size:13px}.tier-xp-row label{display:flex;align-items:center;gap:5px;color:var(--muted);white-space:nowrap}.tier-xp-row input{width:76px;min-width:0;padding:5px 6px;border:1px solid #d1c09f;border-radius:4px;background:#fcf8ed;color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}@media(max-width:600px){.tier-xp-row{grid-template-columns:1fr 1fr}.tier-xp-row>strong{grid-column:1/-1}}
