@@ -4,17 +4,17 @@ const uid = () => Math.random().toString(36).slice(2,10);
 const defaultState = () => ({
   version:1,
   characters:[
-    {id:"thul",name:"Thul",className:"Hunter",notes:"Primary gatherer and support crafter.",professions:[
+    {id:"thul",name:"Thul",level:54,className:"Hunter",notes:"Primary gatherer and support crafter.",professions:[
       {id:uid(),name:"Forester",role:"support",tier:"",active:false},
       {id:uid(),name:"Woodworker",role:"support",tier:"",active:false},
       {id:uid(),name:"Tailor",role:"support",tier:"",active:false}
     ]},
-    {id:"skar",name:"Skar",className:"Champion",notes:"Primary crafting progression character.",professions:[
+    {id:"skar",name:"Skarding",level:41,className:"Dwarf Champion",notes:"Primary crafting progression character.",professions:[
       {id:uid(),name:"Metalsmith",role:"progression",tier:"",active:true},
       {id:uid(),name:"Weaponsmith",role:"progression",tier:"",active:true},
       {id:uid(),name:"Jeweller",role:"progression",tier:"",active:true}
     ]},
-    {id:"gliclo",name:"Gliclo",className:"Hobbit Burglar",notes:"Prospecting is maintained mainly to gather lower-tier materials for other characters.",professions:[
+    {id:"gliclo",name:"Gliclo",level:13,className:"Hobbit Burglar",notes:"Prospecting is maintained mainly to gather lower-tier materials for other characters.",professions:[
       {id:uid(),name:"Farmer",role:"progression",tier:"Tier 2",active:true},
       {id:uid(),name:"Cook",role:"progression",tier:"Tier 2",active:true},
       {id:uid(),name:"Prospector",role:"utility",tier:"",active:false}
@@ -37,6 +37,15 @@ if (savedThul) {
     savedThul.professions.push({id:uid(),name:"Prospector",role:"support",tier:"",proficiency:0,mastery:0,active:false});
   }
 }
+state.characters?.forEach(c => {
+  if (c.id === "skar") {
+    if (c.name === "Skar") c.name = "Skarding";
+    if (c.className === "Champion") c.className = "Dwarf Champion";
+    if (c.level === undefined || c.level === null || c.level === "") c.level = 41;
+  }
+  if (c.id === "thul" && (c.level === undefined || c.level === null || c.level === "")) c.level = 54;
+  if (c.id === "gliclo" && (c.level === undefined || c.level === null || c.level === "")) c.level = 13;
+});
 state.characters?.forEach(c => c.professions?.forEach(p => {
   if (p.proficiency === undefined) p.proficiency = 0;
   if (p.mastery === undefined) p.mastery = 0;
@@ -83,7 +92,7 @@ function overviewView(){
  </div>
  <div class="grid two-col">
   <div><div class="section-title"><div><h2>Character roster</h2><p>Profession roles distinguish levelling from supplying.</p></div><button class="button button-small" data-action="go-characters">Manage</button></div>
-  <div class="grid character-grid">${state.characters.map(c=>`<article class="card character-card"><div class="character-top"><div><div class="character-name">${esc(c.name)}</div><div class="subtle">${esc(c.className||"Class not set")}</div></div><span class="tag">${c.professions.length} professions</span></div><div class="overview-professions">${c.professions.map(p=>`<div class="overview-profession"><div class="overview-profession-head"><span><strong>${esc(p.name)}</strong> <span class="subtle">${esc(p.tier||"Tier not set")}</span></span>${roleTag(p.role)}</div>${progressBars(p)}<div class="overview-progress-labels"><span>🟤 ${Math.round(progressPct(p,"proficiency"))}%</span><span>🟡 ${Math.round(progressPct(p,"mastery"))}%</span></div></div>`).join("")||'<span class="subtle">No professions added yet</span>'}</div></article>`).join("")}</div></div>
+  <div class="grid character-grid">${state.characters.map(c=>`<article class="card character-card"><div class="character-top"><div><div class="character-name">${esc(c.name).toUpperCase()}</div><div class="subtle">${c.level?`Level ${Number(c.level)} `:""}${esc(c.className||"Class not set")}</div></div><span class="tag">${c.professions.length} professions</span></div><div class="overview-professions">${c.professions.map(p=>`<div class="overview-profession"><div class="overview-profession-head"><span><strong>${esc(p.name)}</strong> <span class="subtle">${esc(p.tier||"Tier not set")}</span></span>${roleTag(p.role)}</div>${progressBars(p)}<div class="overview-progress-labels"><span>🟤 ${Math.round(progressPct(p,"proficiency"))}%</span><span>🟡 ${Math.round(progressPct(p,"mastery"))}%</span></div></div>`).join("")||'<span class="subtle">No professions added yet</span>'}</div></article>`).join("")}</div></div>
   <div><div class="section-title"><div><h2>Workflow reminders</h2><p>Keep your next in-game session efficient.</p></div></div>
    <div class="card"><strong>1. Check roster inventory first</strong><p class="subtle">Materials held by Gliclo or Thul can save Skar a trip to an old zone.</p><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><strong>2. Plan transfers before travelling</strong><p class="subtle">Create a transfer list, then confirm it after you move the items in game.</p><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><strong>3. Keep projects separate</strong><p class="subtle">Allocate materials to a goal so the same stack isn't counted twice.</p></div>
    <div class="notice">This first release tracks your own inventory entries and project requirements. It does not connect to LOTRO or read character inventories automatically.</div>
@@ -253,8 +262,8 @@ function action(a,d){
  if(a==="use-recipe"){if(recipeLoadState.status!=="ready"){toast("Load the recipe library first.");return;}useRecipe(d.id);return;}
  if(a==="recipe-details"){showRecipeDetails(d.id);return;}
  if(a==="add-character"||a==="edit-character"){
-  const c=a==="edit-character"?char(d.id):{name:"",className:"",notes:""};
-  openModal(a==="edit-character"?"Edit character":"Add character",`<div class="form-grid">${field("Character name","name",c.name)}${field("Class / race","className",c.className)}<div class="field full"><label>Notes</label><textarea name="notes">${esc(c.notes)}</textarea></div></div>`,()=>{const f=$("#modalBody");const v=n=>f.querySelector(`[name=${n}]`).value.trim();if(!v("name")){toast("Enter a character name.");return false;}if(a==="edit-character")Object.assign(c,{name:v("name"),className:v("className"),notes:v("notes")});else state.characters.push({id:uid(),name:v("name"),className:v("className"),notes:v("notes"),professions:[]});return true;});return;
+  const c=a==="edit-character"?char(d.id):{name:"",level:"",className:"",notes:""};
+  openModal(a==="edit-character"?"Edit character":"Add character",`<div class="form-grid">${field("Character name","name",c.name)}${field("Character level","level",c.level??"","number",'min="1" max="150" step="1" placeholder="e.g. 41"')}${field("Class / race","className",c.className)}<div class="field full"><label>Notes</label><textarea name="notes">${esc(c.notes)}</textarea></div></div>`,()=>{const f=$("#modalBody");const v=n=>f.querySelector(`[name=${n}]`).value.trim();if(!v("name")){toast("Enter a character name.");return false;}if(a==="edit-character")Object.assign(c,{name:v("name"),level:v("level")?Math.max(1,Math.min(150,Number(v("level")))):null,className:v("className"),notes:v("notes")});else state.characters.push({id:uid(),name:v("name"),level:v("level")?Math.max(1,Math.min(150,Number(v("level")))):null,className:v("className"),notes:v("notes"),professions:[]});return true;});return;
  }
  if(a==="add-profession"||a==="edit-profession"){
   const c=char(d.char),p=a==="edit-profession"?c.professions.find(x=>x.id===d.id):{name:"",role:"support",tier:"",proficiency:0,mastery:0,proficiencyXp:0,proficiencyTargetXp:0,masteryXp:0,masteryTargetXp:0};
