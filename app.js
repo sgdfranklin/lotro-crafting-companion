@@ -183,7 +183,7 @@ function useRecipe(recipeId){
  });
 }
 function createArmourSetProject(){
- if(recipeLoadState.status!=='ready'){ensureRecipeData();toast('Loading recipes; open Projects again when the library is ready.');return;}
+ if(recipeLoadState.status!=='ready'){if(recipeLoadState.status==='loading'){toast('Recipe catalogue is still loading.');return;}recipeLoadState={status:'loading',error:'',count:0};window.LotroRecipeEngine.load().then(data=>{recipeLoadState={status:'ready',error:'',count:data.recipes.length};render();createArmourSetProject();}).catch(err=>{recipeLoadState={status:'error',error:err.message||String(err),count:0};toast('Could not load recipes: '+recipeLoadState.error);render();});toast('Loading the recipe catalogue…');return;}
  const pieces=['Helm','Gloves','Armour','Leggings','Boots','Shoulder Guards'];
  const recipes=pieces.map(piece=>window.LotroRecipeEngine.all().find(r=>r.name==='Elven Soldier\'s '+piece));
  if(recipes.some(x=>!x)){toast('One or more Elven Soldier armour recipes were not found in the current catalogue.');return;}
