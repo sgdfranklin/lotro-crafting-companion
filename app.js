@@ -40,6 +40,30 @@ if (savedThul) {
 state.characters?.forEach(c => c.professions?.forEach(p => {
   if (p.proficiency === undefined) p.proficiency = 0;
   if (p.mastery === undefined) p.mastery = 0;
+  const oldTier = Number(String(p.tier || "").match(/(?:Tier\\s*)?(\\d+)/i)?.[1]) || 1;
+  p.currentTier = Number(p.currentTier) || (c.id === "skar" || c.id === "thul" ? 6 : oldTier);
+  if (!p.tierProgress || typeof p.tierProgress !== "object") {
+    p.tierProgress = {};
+    if (c.id === "skar") {
+      for (let t=1;t<=5;t++) p.tierProgress[String(t)] = {proficiencyXp:TIER_DATA[t].proficiency,masteryXp:TIER_DATA[t].mastery};
+      p.tierProgress["6"] = {proficiencyXp:0,masteryXp:0};
+    } else {
+      const legacyProf = Number(p.proficiencyXp) || 0;
+      const legacyMast = Number(p.masteryXp) || 0;
+      for (let t=1;t<=7;t++) p.tierProgress[String(t)] = {proficiencyXp:0,masteryXp:0};
+      p.tierProgress[String(p.currentTier)] = {proficiencyXp:legacyProf,masteryXp:legacyMast};
+    }
+  }
+  for (let t=1;t<=7;t++) {
+    const key=String(t), row=p.tierProgress[key] || {};
+    p.tierProgress[key]={proficiencyXp:Math.max(0,Number(row.proficiencyXp)||0),masteryXp:Math.max(0,Number(row.masteryXp)||0)};
+  }
+  p.tier = tierLabel(p.currentTier);
+  const active=p.tierProgress[String(p.currentTier)];
+  p.proficiencyXp=active.proficiencyXp;
+  p.proficiencyTargetXp=TIER_DATA[p.currentTier]?.proficiency || 0;
+  p.masteryXp=active.masteryXp;
+  p.masteryTargetXp=TIER_DATA[p.currentTier]?.mastery || 0;
 }));
 let currentView = "overview", modalSave = null, toastTimer;
 let recipeLoadState = {status:"idle",error:"",count:0};
@@ -53,11 +77,22 @@ const matName = id => state.materials.find(m=>m.id===id)?.name || "Unknown mater
 const allProfessions = () => state.characters.flatMap(c=>c.professions.map(p=>({...p,charId:c.id,charName:c.name})));
 const roleLabel = r => ({progression:"Progression",support:"Support",utility:"Utility"}[r]||"Support");
 const roleTag = r => `<span class="tag ${esc(r)}">${roleLabel(r)}</span>`;
+const TIER_DATA = {
+  1:{name:"Apprentice",proficiency:200,mastery:400},
+  2:{name:"Journeyman",proficiency:280,mastery:560},
+  3:{name:"Expert",proficiency:360,mastery:720},
+  4:{name:"Artisan",proficiency:440,mastery:880},
+  5:{name:"Master",proficiency:520,mastery:1040},
+  6:{name:"Supreme",proficiency:600,mastery:1200},
+  7:{name:"Westfold",proficiency:680,mastery:1360}
+};
+const tierLabel = tier => `${TIER_DATA[tier]?.name || "Unknown"} - Tier ${tier}`;
 const progressPct = (p, kind) => {
-  const earned = Number(p[`${kind}Xp`]) || 0;
-  const required = Number(p[`${kind}TargetXp`]) || 0;
-  if (required > 0) return Math.max(0, Math.min(100, earned / required * 100));
-  return Math.max(0, Math.min(100, Number(p[kind]) || 0));
+  const tier = Number(p.currentTier) || 1;
+  const data = p.tierProgress?.[String(tier)];
+  const earned = Number(data?.[`${kind}Xp`] ?? p[`${kind}Xp`]) || 0;
+  const required = Number(TIER_DATA[tier]?.[kind] ?? p[`${kind}TargetXp`]) || 0;
+  return required > 0 ? Math.max(0, Math.min(100, earned / required * 100)) : 0;
 };
 const progressBars = p => {
   const prof = progressPct(p, "proficiency"), mast = progressPct(p, "mastery");
@@ -257,8 +292,22 @@ function action(a,d){
   openModal(a==="edit-character"?"Edit character":"Add character",`<div class="form-grid">${field("Character name","name",c.name)}${field("Class / race","className",c.className)}<div class="field full"><label>Notes</label><textarea name="notes">${esc(c.notes)}</textarea></div></div>`,()=>{const f=$("#modalBody");const v=n=>f.querySelector(`[name=${n}]`).value.trim();if(!v("name")){toast("Enter a character name.");return false;}if(a==="edit-character")Object.assign(c,{name:v("name"),className:v("className"),notes:v("notes")});else state.characters.push({id:uid(),name:v("name"),className:v("className"),notes:v("notes"),professions:[]});return true;});return;
  }
  if(a==="add-profession"||a==="edit-profession"){
-  const c=char(d.char),p=a==="edit-profession"?c.professions.find(x=>x.id===d.id):{name:"",role:"support",tier:"",proficiency:0,mastery:0,proficiencyXp:0,proficiencyTargetXp:0,masteryXp:0,masteryTargetXp:0};
-  openModal(a==="edit-profession"?"Edit profession":"Add profession",`<div class="form-grid">${field("Profession","name",p.name)}${field("Current tier","tier",p.tier,"text",'placeholder="e.g. Apprentice, Expert, Tier 6"')}${selectField("Role","role",[{value:"progression",label:"Primary progression"},{value:"support",label:"Support"},{value:"utility",label:"Utility"}],p.role)}</div><div class="xp-section"><h3>🟤 Proficiency · Bronze anvil</h3><div class="form-grid">${field("Current XP earned","proficiencyXp",p.proficiencyXp??0,"number",'min="0" step="1"')}${field("XP required for this tier","proficiencyTargetXp",p.proficiencyTargetXp??0,"number",'min="0" step="1"')}</div><h3>🟡 Mastery · Gold anvil</h3><div class="form-grid">${field("Current XP earned","masteryXp",p.masteryXp??0,"number",'min="0" step="1"')}${field("XP required for this tier","masteryTargetXp",p.masteryTargetXp??0,"number",'min="0" step="1"')}</div></div><p class="help">Enter your current XP and the total XP required for that anvil in this tier. The app calculates the percentages automatically. When catching up, enter your existing XP as the starting amount—no need to log earlier crafting actions. Leave the required XP at 0 to retain any previously entered percentage until you have the tier total.</p><p class="help">Progression means actively levelling. Support means supplying another character. Utility means maintained for convenience, not necessarily levelled.</p>`,()=>{const f=$("#modalBody"),v=n=>f.querySelector(`[name=${n}]`).value.trim(),num=n=>Math.max(0,Number(v(n))||0);if(!v("name")){toast("Enter a profession.");return false;}const updates={name:v("name"),tier:v("tier"),role:v("role"),proficiencyXp:num("proficiencyXp"),proficiencyTargetXp:num("proficiencyTargetXp"),masteryXp:num("masteryXp"),masteryTargetXp:num("masteryTargetXp")};if(a==="edit-profession")Object.assign(p,updates);else c.professions.push({id:uid(),...updates,proficiency:0,mastery:0,active:v("role")==="progression"});return true;});return;
+  const c=char(d.char),p=a==="edit-profession"?c.professions.find(x=>x.id===d.id):{name:"",role:"support",currentTier:1,tierProgress:{}};
+  const currentTier=Number(p.currentTier)||1;
+  const tierRows=Object.entries(TIER_DATA).map(([key,t])=>{
+    const row=p.tierProgress?.[key]||{};
+    return \`<div class="tier-xp-row"><strong>${t.name}<span class="subtle"> · Tier ${key}</span></strong><label>🟤 <input type="number" min="0" step="1" name="profXp_${key}" value="${Number(row.proficiencyXp)||0}"> / ${t.proficiency}</label><label>🟡 <input type="number" min="0" step="1" name="mastXp_${key}" value="${Number(row.masteryXp)||0}"> / ${t.mastery}</label></div>\`;
+  }).join("");
+  openModal(a==="edit-profession"?"Edit profession":"Add profession",\`<div class="form-grid"><div class="field"><label>Profession</label><input name="name" value="${esc(p.name)}"></div><div class="field"><label>Current unlocked tier</label><select name="currentTier">${Object.entries(TIER_DATA).map(([key,t])=>\`<option value="${key}" ${Number(key)===currentTier?"selected":""}>${t.name} - Tier ${key}</option>\`).join("")}</select></div>${selectField("Role","role",[{value:"progression",label:"Primary progression"},{value:"support",label:"Support"},{value:"utility",label:"Utility"}],p.role||"support")}</div><div class="xp-section"><h3>Crafting progress by tier</h3><p class="help">Enter the XP currently shown for each bronze and gold anvil. XP targets are filled in automatically. Proficiency unlocks the next tier; mastery is tracked separately.</p><div class="tier-xp-table">${tierRows}</div></div><p class="help">The tier dropdown records the highest tier currently unlocked. Each tier keeps its own proficiency and mastery XP, so you can work ahead in proficiency without losing track of earlier mastery.</p><p class="help">Progression means actively levelling. Support means supplying another character. Utility means maintained for convenience, not necessarily levelled.</p>\`,()=>{
+    const f=$("#modalBody"),v=n=>f.querySelector(\`[name="${n}"]\`).value.trim(),num=n=>Math.max(0,Number(v(n))||0);
+    if(!v("name")){toast("Enter a profession.");return false;}
+    const selectedTier=Number(v("currentTier"))||1, tierProgress={};
+    for(let t=1;t<=7;t++) tierProgress[String(t)]={proficiencyXp:num(\`profXp_${t}\`),masteryXp:num(\`mastXp_${t}\`)};
+    const active=tierProgress[String(selectedTier)];
+    const updates={name:v("name"),currentTier:selectedTier,tier:tierLabel(selectedTier),role:v("role"),tierProgress,proficiencyXp:active.proficiencyXp,proficiencyTargetXp:TIER_DATA[selectedTier].proficiency,masteryXp:active.masteryXp,masteryTargetXp:TIER_DATA[selectedTier].mastery};
+    if(a==="edit-profession")Object.assign(p,updates);else c.professions.push({id:uid(),...updates,proficiency:0,mastery:0,active:v("role")==="progression"});
+    return true;
+  });return;
  }
  if(a==="add-material"||a==="edit-material"){
   const m=a==="edit-material"?state.materials.find(x=>x.id===d.id):{name:"",tier:"",category:""};
@@ -316,5 +365,6 @@ $("#exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],
 $("#importBtn").onclick=()=>$("#importFile").click();
 $("#importFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const incoming=JSON.parse(await file.text());if(!incoming.characters||!incoming.materials||!incoming.farming)throw new Error();if(!confirm("Importing replaces the data currently saved in this browser. Export a backup first if you want to keep it. Continue?"))return;state=incoming;save();render();toast("Backup imported.");}catch{toast("That file doesn't look like a valid companion backup.");}e.target.value="";};
 window.addEventListener("beforeunload",()=>localStorage.setItem(KEY,JSON.stringify(state)));
+localStorage.setItem(KEY,JSON.stringify(state));
 render();
 })();
