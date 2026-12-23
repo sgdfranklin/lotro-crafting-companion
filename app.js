@@ -70,6 +70,8 @@ state.characters?.forEach(c => c.professions?.forEach(p => {
     const key=String(t), row=p.tierProgress[key] || {};
     p.tierProgress[key]={proficiencyXp:Math.max(0,Number(row.proficiencyXp)||0),masteryXp:Math.max(0,Number(row.masteryXp)||0)};
   }
+  // A character cannot unlock tier N without completing proficiency in tier N-1.
+  for (let t=1;t<p.currentTier;t++) p.tierProgress[String(t)].proficiencyXp=TIER_DATA[t].proficiency;
   p.tier = tierLabel(p.currentTier);
   const active=p.tierProgress[String(p.currentTier)];
   p.proficiencyXp=active.proficiencyXp;
