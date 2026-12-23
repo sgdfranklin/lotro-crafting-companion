@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18231f">
+  <title>LOTRO Crafting Companion</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">L</div>
+      <div><strong>LOTRO Crafting Companion</strong><small>Characters · Materials · Crafting</small></div>
+    </div>
+    <div class="top-actions">
+      <span class="save-state" id="saveState">Saved on this device</span>
+      <button class="button button-quiet" id="exportBtn">Export backup</button>
+      <button class="button button-quiet" id="importBtn">Import backup</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </header>
+
+  <main class="shell">
+    <aside class="sidebar">
+      <div class="eyebrow">WORKSPACE</div>
+      <nav id="nav">
+        <button class="nav-item active" data-view="overview"><span>◫</span> Overview</button>
+        <button class="nav-item" data-view="characters"><span>♙</span> Characters & professions</button>
+        <button class="nav-item" data-view="inventory"><span>▦</span> Materials & inventory</button>
+        <button class="nav-item" data-view="recipes"><span>▤</span> Recipe library</button>
+        <button class="nav-item" data-view="projects"><span>◎</span> Crafting projects</button>
+        <button class="nav-item" data-view="calculator"><span>⌁</span> Crafting calculator</button>
+      </nav>
+      <div class="sidebar-note">
+        <strong>Local-first</strong>
+        <p>Your data is saved in this browser on this device. Export backups regularly to move it elsewhere or protect your progress.</p>
+      </div>
+      <div class="sidebar-footer">Version 1.1 · Netlify-ready</div>
+    </aside>
+
+    <section class="content">
+      <div id="viewRoot"></div>
+    </section>
+  </main>
+
+  <dialog id="modal">
+    <form class="modal-card" id="modalForm" onsubmit="return false">
+      <div class="modal-head"><h2 id="modalTitle">Edit</h2><button class="icon-button" value="cancel" aria-label="Close">×</button></div>
+      <div id="modalBody"></div>
+      <div class="modal-actions"><button class="button button-quiet" value="cancel">Cancel</button><button type="button" class="button button-primary" id="modalSave">Save</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="recipe-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
