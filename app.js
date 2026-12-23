@@ -265,46 +265,75 @@ function projectsView(){
  <div class="notice">Reservations are calculated automatically in project creation order. Completing a recipe project consumes its required stock from the crafting character; move materials to that character first.</div>
  <div class="grid character-grid">${state.projects.map(p=>{const c=char(p.charId),s=ledger.get(p.id)||{allocations:[],shortages:[],covered:0,required:0};const pct=s.required?Math.min(100,s.covered/s.required*100):0;const shortageText=s.shortages.map(x=>`${esc(matName(x.materialId))}: ${x.qty}`).join(" · ");const steps=p.recipePlan?.steps||[];return `<article class="card"><div class="character-top"><div><div class="character-name" style="font-size:19px">${esc(p.name)}</div><div class="subtle">${esc(c?.name||"No character")} · ${esc(p.profession||"Profession not set")}</div></div><span class="tag ${p.status==="Complete"?"primary":"support"}">${esc(p.status)}</span></div><p class="subtle">${esc(p.notes||"")}</p>${p.recipeId||p.recipeSet?`<div class="recipe-project-meta"><span class="tag">${p.recipeSet?"Multi-item set":"Recipe-driven"}</span><span class="subtle">${steps.length} crafting steps · ${p.recipePlan?.totalXp||0} estimated crafting XP</span></div>${p.recipeSet?`<ul class="subtle">${p.recipeSet.map(x=>`<li>${esc(x.name)} × ${x.quantity}</li>`).join("")}</ul>`:""}<details class="recipe-chain"><summary>View crafting chain</summary><ol>${steps.map(x=>`<li>${esc(x.name)} · ${esc(x.profession)} T${x.tier} · ${x.crafts} craft(s)</li>`).join("")}</ol></details>`:""}<div class="split"><strong class="subtle">Materials reserved</strong><strong>${Math.round(pct)}%</strong></div><div class="progress"><span style="width:${pct}%"></span></div><div class="subtle">${s.covered} of ${s.required} units allocated · ${s.shortages.length} material shortages</div>${shortageText?`<p class="subtle shortage-text">Still needed: ${shortageText}</p>`:""}${p.recipePlan?.warnings?.length?`<p class="subtle">${p.recipePlan.warnings.map(esc).join("; ")}</p>`:""}<div class="card-actions">${p.recipeId||p.recipeSet?`<button class="button button-small" data-action="recalculate-project" data-id="${p.id}" ${p.status==="Complete"?"disabled":""}>Recalculate</button>`:""}<button class="button button-small" data-action="edit-project" data-id="${p.id}">Edit requirements</button><button class="button button-small" data-action="project-transfer" data-id="${p.id}" ${p.status==="Complete"?"disabled":""}>Plan transfers</button><button class="button button-primary button-small" data-action="toggle-project" data-id="${p.id}">${p.status==="Complete"?"Reopen":"Complete & consume"}</button></div></article>`}).join("")||'<div class="card empty">No projects yet. Create a manual project or start from a recipe in the Recipe Library.</div>'}</div>`;
 }
+function addProfessionXp(profession,tier,amount){
+ const key=String(tier), row=profession.tierProgress?.[key];
+ if(!row||!TIER_DATA[tier]) return;
+ let xp=Math.max(0,Number(amount)||0);
+ const profLeft=Math.max(0,TIER_DATA[tier].proficiency-(Number(row.proficiencyXp)||0));
+ const toProf=Math.min(xp,profLeft);
+ row.proficiencyXp=(Number(row.proficiencyXp)||0)+toProf;
+ xp-=toProf;
+ if(xp>0) row.masteryXp=Math.min(TIER_DATA[tier].mastery,(Number(row.masteryXp)||0)+xp);
+ if(Number(profession.currentTier)===Number(tier)){
+  profession.proficiencyXp=row.proficiencyXp;
+  profession.masteryXp=row.masteryXp;
+ }
+}
 function calculatorView(){
  const f=state.farming;
- const earned=f.fields*f.fieldXp+f.processed*f.cropXp;
- const available=f.starting+f.harvested-f.processed;
- const pipeline=Math.max(0,available)*f.cropXp;
- const projected=earned+pipeline;
- const remaining=Math.max(0,f.target-projected);
- const fieldsLeft=Math.ceil(remaining/(f.fieldXp+f.minYield*f.cropXp));
- const pct=Math.min(100,projected/f.target*100);
- const charOpts=state.characters.map(c=>`<option value="${c.id}" ${f.characterId===c.id?"selected":""}>${esc(c.name)}</option>`).join("");
- return `${pageHead("QUICK CALCULATOR","Crafting calculator","A flexible starting point for profession-specific calculators. Farming is implemented first, including the conservative fields-before-workbench calculation.")}
+ const character=state.characters.find(c=>c.id===f.characterId)||state.characters[0];
+ const professions=character?.professions||[];
+ const profession=professions.find(p=>p.id===f.professionId)||professions.find(p=>p.name?.toLowerCase()==="farmer")||professions[0];
+ const tier=Number(f.tierNumber)||Number(String(f.tier||"").match(/(\\d+)/)?.[1])||Number(profession?.currentTier)||1;
+ const progress=profession?.tierProgress?.[String(tier)]||{proficiencyXp:0,masteryXp:0};
+ const targets=TIER_DATA[tier]||TIER_DATA[1];
+ const profXp=Math.min(targets.proficiency,Number(progress.proficiencyXp)||0);
+ const masteryXp=Math.min(targets.mastery,Number(progress.masteryXp)||0);
+ const remainingProf=Math.max(0,targets.proficiency-profXp);
+ const remainingMastery=Math.max(0,targets.mastery-masteryXp);
+ const remaining=remainingProf+remainingMastery;
+ const available=Math.max(0,f.starting+f.harvested-f.processed);
+ const pipeline=available*f.cropXp;
+ const remainingAfterPipeline=Math.max(0,remaining-pipeline);
+ const fieldsLeft=remainingAfterPipeline===0?0:Math.ceil(remainingAfterPipeline/(f.fieldXp+f.minYield*f.cropXp));
+ const projected=profXp+masteryXp;
+ const totalTarget=targets.proficiency+targets.mastery;
+ const pct=Math.min(100,projected/totalTarget*100);
+ const charOpts=state.characters.map(c=>`<option value="${c.id}" ${character?.id===c.id?"selected":""}>${esc(c.name)}</option>`).join("");
+ const professionOpts=professions.map(p=>`<option value="${p.id}" ${profession?.id===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
+ const tierOpts=Object.entries(TIER_DATA).map(([n,d])=>`<option value="${n}" ${tier===Number(n)?"selected":""}>Tier ${n} · ${d.name}</option>`).join("");
+ return `${pageHead("QUICK CALCULATOR","Crafting calculator","Farming XP is now applied directly to the selected character’s profession progression.")}
  <div class="grid two-col"><div class="card">
- <div class="section-title" style="margin-top:0"><div><h2>Farming · Field planner</h2><p>Log fields while you're out harvesting; process crops later at the workbench.</p></div><span class="tag primary">${esc(f.tier)}</span></div>
+ <div class="section-title" style="margin-top:0"><div><h2>Farming · Field planner</h2><p>Choose the character, profession and tier you are actively advancing.</p></div><span class="tag primary">${esc(targets.name)}</span></div>
  <div class="form-grid">
   <div class="field"><label>Character</label><select id="farmChar">${charOpts}</select></div>
-  <div class="field"><label>Tier label</label><input id="farmTier" value="${esc(f.tier)}"></div>
-  <div class="field"><label>Mastery XP target</label><input id="farmTarget" type="number" min="1" value="${f.target}"></div>
+  <div class="field"><label>Profession</label><select id="farmProfession" ${professions.length?"":"disabled"}>${professionOpts}</select></div>
+  <div class="field"><label>Tier being advanced</label><select id="farmTierNumber">${tierOpts}</select></div>
   <div class="field"><label>XP per field planted</label><input id="farmFieldXp" type="number" min="0" value="${f.fieldXp}"></div>
   <div class="field"><label>XP per crop processed</label><input id="farmCropXp" type="number" min="0" value="${f.cropXp}"></div>
   <div class="field"><label>Minimum guaranteed yield</label><input id="farmMinYield" type="number" min="1" value="${f.minYield}"></div>
   <div class="field"><label>Starting unprocessed crops</label><input id="farmStarting" type="number" min="0" value="${f.starting}"></div>
  </div><button class="button button-primary" data-action="save-farm-settings">Update calculator</button>
- <div class="section-title"><div><h2>Step 1 · Plant fields</h2><p>Choose the actual crop yield for each field and record it.</p></div></div>
- <div class="inline-form"><div class="field"><label>Yield from this field</label><select id="yieldSelect"><option value="1" ${f.selectedYield===1?"selected":""}>1 crop</option><option value="2" ${f.selectedYield===2?"selected":""}>2 crops</option><option value="3" ${f.selectedYield===3?"selected":""}>3 crops</option><option value="4" ${f.selectedYield===4?"selected":""}>4 crops</option></select></div><button class="button button-primary" data-action="record-field">Record field</button></div>
+ <div class="section-title"><div><h2>Current progression</h2><p>Read directly from the character’s saved profession record.</p></div></div>
+ ${profession? `<div class="split"><span>Proficiency</span><strong>${profXp.toLocaleString()} / ${targets.proficiency.toLocaleString()} XP</strong></div><div class="progress"><span style="width:${Math.min(100,profXp/targets.proficiency*100)}%;background:#9a7449"></span></div><div class="split" style="margin-top:9px"><span>Mastery</span><strong>${masteryXp.toLocaleString()} / ${targets.mastery.toLocaleString()} XP</strong></div><div class="progress"><span style="width:${Math.min(100,masteryXp/targets.mastery*100)}%;background:#c59a32"></span></div>`:'<p class="notice">This character has no profession recorded yet. Add the profession under Characters & professions first.</p>'}
+ <div class="section-title"><div><h2>Step 1 · Plant fields</h2><p>Field XP is added to the selected profession immediately.</p></div></div>
+ <div class="inline-form"><div class="field"><label>Yield from this field</label><select id="yieldSelect"><option value="1" ${f.selectedYield===1?"selected":""}>1 crop</option><option value="2" ${f.selectedYield===2?"selected":""}>2 crops</option><option value="3" ${f.selectedYield===3?"selected":""}>3 crops</option><option value="4" ${f.selectedYield===4?"selected":""}>4 crops</option></select></div><button class="button button-primary" data-action="record-field" ${!profession?"disabled":""}>Record field</button></div>
  <div class="split" style="margin-top:13px"><span class="subtle">Fields planted: <strong>${f.fields}</strong></span><span class="subtle">Crops harvested: <strong>${f.harvested}</strong></span></div>
- <div class="section-title"><div><h2>Step 2 · Process crops</h2><p>Use these controls when you reach a workbench.</p></div></div>
- <div class="split"><span>Available to process</span><strong>${Math.max(0,available)} crops</strong></div>
- <div class="card-actions"><button class="button button-small" data-action="process-one" ${available<1?"disabled":""}>Process 1</button><button class="button button-small" data-action="process-five" ${available<1?"disabled":""}>Process 5</button><button class="button button-primary button-small" data-action="process-all" ${available<1?"disabled":""}>Process All (${Math.max(0,available)})</button></div>
- <div class="subtle" style="margin-top:9px">Processed so far: ${f.processed} · Remaining unprocessed: ${Math.max(0,available)}</div>
+ <div class="section-title"><div><h2>Step 2 · Process crops</h2><p>Processing XP is added when you record the crops as processed.</p></div></div>
+ <div class="split"><span>Available to process</span><strong>${available} crops</strong></div>
+ <div class="card-actions"><button class="button button-small" data-action="process-one" ${available<1||!profession?"disabled":""}>Process 1</button><button class="button button-small" data-action="process-five" ${available<1||!profession?"disabled":""}>Process 5</button><button class="button button-primary button-small" data-action="process-all" ${available<1||!profession?"disabled":""}>Process All (${available})</button></div>
+ <div class="subtle" style="margin-top:9px">Processed so far: ${f.processed} · Remaining unprocessed: ${available}</div>
  </div>
- <div><div class="result-box"><div class="muted">FIELDS LEFT BEFORE WORKBENCH</div><div class="result-number">${fieldsLeft}</div><small>Conservative estimate, assuming at least ${f.minYield} crop per future field.</small><div class="progress" style="background:#3b4b42;margin-top:18px"><span style="width:${pct}%;background:#8dc49c"></span></div><div class="split"><span class="muted">Projected mastery XP</span><strong>${Math.round(projected).toLocaleString()} / ${Number(f.target).toLocaleString()}</strong></div><div class="split" style="margin-top:7px"><span class="muted">XP still needed</span><strong>${Math.round(remaining).toLocaleString()}</strong></div></div>
- <div class="card" style="margin-top:15px"><h2 style="font:600 18px Georgia,serif;margin:0 0 10px">How the estimate works</h2><p class="subtle">Earned XP = planted fields × field XP + processed crops × processing XP.</p><p class="subtle">The unprocessed crops are counted as future processing XP. Each future field is credited with its minimum guaranteed yield, so the estimate does not double-count crops.</p><div class="success-note">When the countdown reaches zero, you have enough planted fields and crops in the pipeline to reach the target after processing.</div><button class="button button-danger button-small" style="margin-top:13px" data-action="reset-farm">Reset tier progress</button></div>
+ <div><div class="result-box"><div class="muted">FIELDS LEFT BEFORE WORKBENCH</div><div class="result-number">${fieldsLeft}</div><small>Conservative estimate, assuming at least ${f.minYield} crop per future field. Existing unprocessed crops are included.</small><div class="progress" style="background:#3b4b42;margin-top:18px"><span style="width:${pct}%;background:#8dc49c"></span></div><div class="split"><span class="muted">Recorded profession XP</span><strong>${projected.toLocaleString()} / ${totalTarget.toLocaleString()}</strong></div><div class="split" style="margin-top:7px"><span class="muted">XP still needed</span><strong>${remaining.toLocaleString()}</strong></div><div class="split" style="margin-top:7px"><span class="muted">XP expected from crops already harvested</span><strong>${pipeline.toLocaleString()}</strong></div></div>
+ <div class="card" style="margin-top:15px"><h2 style="font:600 18px Georgia,serif;margin:0 0 10px">How the estimate works</h2><p class="subtle">The calculator reads the selected tier’s saved Proficiency and Mastery XP. Each recorded field adds field XP; processing crops adds crop XP. XP fills remaining Proficiency first, then Mastery.</p><p class="subtle">Unprocessed harvested crops are counted as future XP in the estimate, but are not added to progression until you process them.</p><div class="success-note">Resetting the field log will not erase XP already added to the character’s profession.</div><button class="button button-danger button-small" style="margin-top:13px" data-action="reset-farm">Clear field log</button></div>
  <div class="card" style="margin-top:15px"><div class="section-title" style="margin:0 0 8px"><h2 style="font-size:16px">Recent field history</h2><span class="subtle">${f.history.length} logged</span></div>${f.history.length?f.history.slice(-12).reverse().map((y,i)=>`<div class="split" style="padding:6px 0;border-top:1px solid var(--line)"><span class="subtle">Field ${f.fields-(f.history.length-1-i)}</span><strong>${y} crops</strong></div>`).join(""):'<div class="empty">No fields logged yet.</div>'}</div>
  </div></div>`;
 }
 function bindView(){
  $("#nav").onclick=e=>{const b=e.target.closest("[data-view]");if(b){currentView=b.dataset.view;render();}};
  document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>action(b.dataset.action,b.dataset)));
- const farmInputs=["farmChar","farmTier","farmTarget","farmFieldXp","farmCropXp","farmMinYield","farmStarting","yieldSelect"];
- farmInputs.forEach(id=>{const el=$("#"+id);if(el)el.addEventListener("change",()=>{if(id==="yieldSelect")state.farming.selectedYield=Number(el.value);});});
+ const farmInputs=["farmChar","farmProfession","farmTierNumber","farmFieldXp","farmCropXp","farmMinYield","farmStarting","yieldSelect"];
+ farmInputs.forEach(id=>{const el=$("#"+id);if(el)el.addEventListener("change",()=>{if(id==="yieldSelect")state.farming.selectedYield=Number(el.value); else if(id==="farmChar"){state.farming.characterId=el.value;state.farming.professionId=null;save();render();} else if(id==="farmProfession"){state.farming.professionId=el.value;save();render();} else if(id==="farmTierNumber"){state.farming.tierNumber=Number(el.value);state.farming.tier="Tier "+el.value;save();render();}});});
  ["recipeSearch","recipeProfession","recipeTier"].forEach(id=>{const el=$("#"+id);if(el)el.addEventListener(id==="recipeSearch"?"input":"change",()=>{recipeFilters.query=$("#recipeSearch")?.value||"";recipeFilters.profession=$("#recipeProfession")?.value||"";recipeFilters.tier=$("#recipeTier")?.value||"";recipeFilters.page=0;const y=window.scrollY;render();window.scrollTo(0,y);});});
 }
 function openModal(title,html,onSave){$("#modalTitle").textContent=title;$("#modalBody").innerHTML=html;modalSave=onSave;$("#modal").showModal();}
@@ -372,11 +401,11 @@ function action(a,d){
  if(a==="recalculate-project"){const p=state.projects.find(x=>x.id===d.id);if(p.recipeSet){const remaining=availableStockByItem(),plans=[];for(const item of p.recipeSet){const recipe=window.LotroRecipeEngine?.find(item.recipeId);if(!recipe){ensureRecipeData();toast("Loading recipe data; try again in a moment.");return;}const plan=window.LotroRecipeEngine.expand(item.recipeId,item.quantity,{preferredProfession:"METALSMITH",availableByItem:remaining});for(const x of plan.stockUsed||[])if(x.itemId)remaining[x.itemId]=Math.max(0,(Number(remaining[x.itemId])||0)-x.quantity);plans.push({name:item.name,plan});}p.recipePlans=plans;p.recipePlan={steps:plans.flatMap(x=>x.plan.steps),totalXp:plans.reduce((n,x)=>n+x.plan.totalXp,0),warnings:plans.flatMap(x=>x.plan.warnings)};const totals=new Map();for(const entry of plans)for(const x of [...entry.plan.stockUsed,...entry.plan.rawMaterials]){const key=x.itemId||x.name;const old=totals.get(key)||{...x,quantity:0};old.quantity+=x.quantity;totals.set(key,old);}p.requirements=[...totals.values()].map(x=>({materialId:materialForItem(x).id,qty:x.quantity}));}else{if(!window.LotroRecipeEngine?.find(p.recipeId)){ensureRecipeData();toast("Loading recipe data; try again in a moment.");return;}const plan=window.LotroRecipeEngine.expand(p.recipeId,p.recipeQuantity||1,{preferredProfession:p.profession,availableByItem:availableStockByItem()});p.recipePlan=plan;p.requirements=[...(plan.stockUsed||[]),...(plan.rawMaterials||[])].map(x=>({materialId:materialForItem(x).id,qty:x.quantity}));}save();render();toast("Project ingredient plan recalculated against current inventory and reservations.");return;}
  if(a==="toggle-project"){const p=state.projects.find(x=>x.id===d.id);if(p.status==="Complete"){p.status="Planning";save();render();return;}const missing=[];for(const req of p.requirements||[]){const m=state.materials.find(x=>x.id===req.materialId);const qty=m?.stocks.find(x=>x.charId===p.charId)?.qty||0;if(qty<req.qty)missing.push(`${m?.name||"Material"}: ${req.qty-qty}`);}if(missing.length){toast("Move all required materials to the crafting character first.");return;}for(const req of p.requirements||[]){const m=state.materials.find(x=>x.id===req.materialId);const stock=m.stocks.find(x=>x.charId===p.charId);stock.qty-=req.qty;}const outputs=p.recipeOutputs||(p.recipeOutput?[p.recipeOutput]:[]);for(const output of outputs){const item={itemId:output.itemId,name:output.name};const m=materialForItem(item);let stock=m.stocks.find(x=>x.charId===p.charId);if(!stock){stock={charId:p.charId,qty:0};m.stocks.push(stock);}stock.qty+=output.quantity;}p.status="Complete";save();render();toast("Project completed; materials consumed and output added to inventory.");return;}
  if(a==="save-farm-settings"){
-  const f=state.farming;f.characterId=$("#farmChar").value;f.tier=$("#farmTier").value;f.target=Math.max(1,Number($("#farmTarget").value)||1);f.fieldXp=Math.max(0,Number($("#farmFieldXp").value)||0);f.cropXp=Math.max(0,Number($("#farmCropXp").value)||0);f.minYield=Math.max(1,Number($("#farmMinYield").value)||1);f.starting=Math.max(0,Number($("#farmStarting").value)||0);save();render();toast("Calculator settings updated.");return;
+  const f=state.farming;f.characterId=$("#farmChar").value;f.professionId=$("#farmProfession")?.value||null;f.tierNumber=Number($("#farmTierNumber").value)||1;f.tier="Tier "+f.tierNumber;f.fieldXp=Math.max(0,Number($("#farmFieldXp").value)||0);f.cropXp=Math.max(0,Number($("#farmCropXp").value)||0);f.minYield=Math.max(1,Number($("#farmMinYield").value)||1);f.starting=Math.max(0,Number($("#farmStarting").value)||0);save();render();toast("Calculator settings updated.");return;
  }
- if(a==="record-field"){const f=state.farming,y=Number($("#yieldSelect").value);f.fields++;f.harvested+=y;f.history.push(y);f.selectedYield=y;save();render();return;}
- if(a==="process-one"||a==="process-five"||a==="process-all"){const f=state.farming,avail=Math.max(0,f.starting+f.harvested-f.processed);const n=a==="process-one"?1:a==="process-five"?5:avail;f.processed+=Math.min(n,avail);save();render();return;}
- if(a==="reset-farm"){if(confirm("Reset all farming progress and field history for this calculator?")){const f=state.farming;f.fields=0;f.harvested=0;f.processed=0;f.starting=0;f.history=[];save();render();}return;}
+ if(a==="record-field"){const f=state.farming,y=Number($("#yieldSelect").value);const c=state.characters.find(x=>x.id===f.characterId);const p=c?.professions.find(x=>x.id===f.professionId);if(!p){toast("Choose a character and profession first.");return;}addProfessionXp(p,Number(f.tierNumber)||1,f.fieldXp);f.fields++;f.harvested+=y;f.history.push(y);f.selectedYield=y;save();render();return;}
+ if(a==="process-one"||a==="process-five"||a==="process-all"){const f=state.farming,avail=Math.max(0,f.starting+f.harvested-f.processed);const n=Math.min(a==="process-one"?1:a==="process-five"?5:avail,avail);const c=state.characters.find(x=>x.id===f.characterId);const p=c?.professions.find(x=>x.id===f.professionId);if(!p){toast("Choose a character and profession first.");return;}f.processed+=n;addProfessionXp(p,Number(f.tierNumber)||1,n*f.cropXp);save();render();return;}
+ if(a==="reset-farm"){if(confirm("Clear the field log and crop counts? XP already recorded on the character will remain.")){const f=state.farming;f.fields=0;f.harvested=0;f.processed=0;f.starting=0;f.history=[];save();render();}return;}
 }
 function openTransferModal(prefill={}){
  const matOpts=state.materials.map(m=>({value:m.id,label:m.name})),charOpts=state.characters.map(c=>({value:c.id,label:c.name}));
