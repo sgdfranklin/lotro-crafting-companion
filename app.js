@@ -51,7 +51,7 @@ if (savedThul) {
 state.characters?.forEach(c => c.professions?.forEach(p => {
   if (p.proficiency === undefined) p.proficiency = 0;
   if (p.mastery === undefined) p.mastery = 0;
-  const oldTier = Number(String(p.tier || "").match(/(?:Tier\\s*)?(\\d+)/i)?.[1]) || 1;
+  const oldTier = Number(String(p.tier || "").match(/(?:Tier\s*)?(\d+)/i)?.[1]) || 1;
   p.currentTier = Number(p.currentTier) || (c.id === "skar" || c.id === "thul" ? 6 : oldTier);
   if (!p.tierProgress || typeof p.tierProgress !== "object") {
     p.tierProgress = {};
@@ -297,13 +297,13 @@ function action(a,d){
   const currentTier=Number(p.currentTier)||1;
   const tierRows=Object.entries(TIER_DATA).map(([key,t])=>{
     const row=p.tierProgress?.[key]||{};
-    return \`<div class="tier-xp-row"><strong>${t.name}<span class="subtle"> · Tier ${key}</span></strong><label>🟤 <input type="number" min="0" step="1" name="profXp_${key}" value="${Number(row.proficiencyXp)||0}"> / ${t.proficiency}</label><label>🟡 <input type="number" min="0" step="1" name="mastXp_${key}" value="${Number(row.masteryXp)||0}"> / ${t.mastery}</label></div>\`;
+    return `<div class="tier-xp-row"><strong>${t.name}<span class="subtle"> · Tier ${key}</span></strong><label>🟤 <input type="number" min="0" step="1" name="profXp_${key}" value="${Number(row.proficiencyXp)||0}"> / ${t.proficiency}</label><label>🟡 <input type="number" min="0" step="1" name="mastXp_${key}" value="${Number(row.masteryXp)||0}"> / ${t.mastery}</label></div>`;
   }).join("");
-  openModal(a==="edit-profession"?"Edit profession":"Add profession",\`<div class="form-grid"><div class="field"><label>Profession</label><input name="name" value="${esc(p.name)}"></div><div class="field"><label>Current unlocked tier</label><select name="currentTier">${Object.entries(TIER_DATA).map(([key,t])=>\`<option value="${key}" ${Number(key)===currentTier?"selected":""}>${t.name} - Tier ${key}</option>\`).join("")}</select></div>${selectField("Role","role",[{value:"progression",label:"Primary progression"},{value:"support",label:"Support"},{value:"utility",label:"Utility"}],p.role||"support")}</div><div class="xp-section"><h3>Crafting progress by tier</h3><p class="help">Enter the XP currently shown for each bronze and gold anvil. XP targets are filled in automatically. Proficiency unlocks the next tier; mastery is tracked separately.</p><div class="tier-xp-table">${tierRows}</div></div><p class="help">The tier dropdown records the highest tier currently unlocked. Each tier keeps its own proficiency and mastery XP, so you can work ahead in proficiency without losing track of earlier mastery.</p><p class="help">Progression means actively levelling. Support means supplying another character. Utility means maintained for convenience, not necessarily levelled.</p>\`,()=>{
-    const f=$("#modalBody"),v=n=>f.querySelector(\`[name="${n}"]\`).value.trim(),num=n=>Math.max(0,Number(v(n))||0);
+  openModal(a==="edit-profession"?"Edit profession":"Add profession",`<div class="form-grid"><div class="field"><label>Profession</label><input name="name" value="${esc(p.name)}"></div><div class="field"><label>Current unlocked tier</label><select name="currentTier">${Object.entries(TIER_DATA).map(([key,t])=>`<option value="${key}" ${Number(key)===currentTier?"selected":""}>${t.name} - Tier ${key}</option>`).join("")}</select></div>${selectField("Role","role",[{value:"progression",label:"Primary progression"},{value:"support",label:"Support"},{value:"utility",label:"Utility"}],p.role||"support")}</div><div class="xp-section"><h3>Crafting progress by tier</h3><p class="help">Enter the XP currently shown for each bronze and gold anvil. XP targets are filled in automatically. Proficiency unlocks the next tier; mastery is tracked separately.</p><div class="tier-xp-table">${tierRows}</div></div><p class="help">The tier dropdown records the highest tier currently unlocked. Each tier keeps its own proficiency and mastery XP, so you can work ahead in proficiency without losing track of earlier mastery.</p><p class="help">Progression means actively levelling. Support means supplying another character. Utility means maintained for convenience, not necessarily levelled.</p>`,()=>{
+    const f=$("#modalBody"),v=n=>f.querySelector(`[name="${n}"]`).value.trim(),num=n=>Math.max(0,Number(v(n))||0);
     if(!v("name")){toast("Enter a profession.");return false;}
     const selectedTier=Number(v("currentTier"))||1, tierProgress={};
-    for(let t=1;t<=7;t++) tierProgress[String(t)]={proficiencyXp:num(\`profXp_${t}\`),masteryXp:num(\`mastXp_${t}\`)};
+    for(let t=1;t<=7;t++) tierProgress[String(t)]={proficiencyXp:num(`profXp_${t}`),masteryXp:num(`mastXp_${t}`)};
     const active=tierProgress[String(selectedTier)];
     const updates={name:v("name"),currentTier:selectedTier,tier:tierLabel(selectedTier),role:v("role"),tierProgress,proficiencyXp:active.proficiencyXp,proficiencyTargetXp:TIER_DATA[selectedTier].proficiency,masteryXp:active.masteryXp,masteryTargetXp:TIER_DATA[selectedTier].mastery};
     if(a==="edit-profession")Object.assign(p,updates);else c.professions.push({id:uid(),...updates,proficiency:0,mastery:0,active:v("role")==="progression"});
